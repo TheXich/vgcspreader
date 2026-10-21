@@ -83,7 +83,7 @@ class Pokemon {
         void calculateTotal();
         std::vector<int> getDamage(const Pokemon& theAttacker, Move theMove) const;
         float calculateWeatherModifier(const Move& theMove) const;
-        float calculateTerrainModifier(const Pokemon& theAttacker, const Move& theMove) const;
+        unsigned int calculateTerrainModifier(const Pokemon& theAttacker, const Move& theMove) const;
         float calculateStabModifier(const Pokemon& theAttacker, const Move& theMove) const;
         float calculateTargetModifier(const Move& theMove) const;
         float calculateCritModifier(const Move& theMove) const;

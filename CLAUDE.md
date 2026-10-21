@@ -303,7 +303,19 @@ El criterio es **dos niveles**:
 - La selección automática de naturaleza (`calculateEVSDistrisbution`) también cuenta esta inversión de Defensa al comparar el total de SPs entre naturalezas candidatas — si no hay ningún turno defensivo configurado, la Defensa invertida por Body Press vive solo en `AttackResult::def_ev` y hay que sumarla explícitamente para que naturalezas que suben Defensa (Bold/Impish/Relaxed) puedan ganar el desempate.
 - **UI**: `ResultWindow::setResultType` debe usar `AttackResult::def_ev` como fallback cuando no hay resultado defensivo real (`DefenseResult::def_ev[0] < 0`), tanto para el label "Defense EVS" como para "Remaining SPs" y el cálculo de "Def. Score" — si no, el panel muestra 0 aunque el texto del cálculo ya diga "X Def" correctamente.
 
-### Grassy Terrain
+### Terrenos (boost de daño)
+- Implementado en `calculateTerrainModifier` (`source/pokemon.cpp`), que devuelve un valor en escala **4096**.
+- Valores de **Gen 8+**: Grassy/Psychic/Electric ×5325/4096 (≈×1.3) al tipo correspondiente si el **atacante** está
+  en el suelo; Misty ×0.5 a Dragón y Grassy ×0.5 a Earthquake/Bulldoze si el **defensor** está en el suelo.
+- Es un modificador de **potencia base**, no de daño final: en `getDamage()` se encadena (chain 4096, como Showdown)
+  con los objetos potenciadores de tipo (Charcoal, Miracle Seed… ×4915/4096) y se aplica una sola vez al BP, usando
+  el tipo final del movimiento (tras *-ate / Tera Blast). El slot `TERRAIN` del `Modifier` queda siempre a 1.
+
+> **Bug histórico corregido (21 de octubre de 2026)**: el boost de terreno estaba a ×1.5 (valor de Gen 7) y se aplicaba
+> sobre el daño final. Ejemplo reportado: 30+ Atk Miracle Seed Rillaboom Wood Hammer en Grassy vs 30 HP / 32 Def Rindo
+> Berry Basculegion daba 89.7–105.7% cuando el real es 174–205 (77.3–91.1%). Ahora coincide roll a roll con Showdown.
+
+### Grassy Terrain (recuperación)
 - La recuperación de HP se muestra como nota de texto en el resultado, **no** se resta del daño calculado (igual que Showdown)
 
 ### Weather Ball

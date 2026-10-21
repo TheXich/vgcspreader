@@ -231,16 +231,22 @@ float Pokemon::calculateWeatherModifier(const Move& theMove) const {
     else return 1;
 }
 
-float Pokemon::calculateTerrainModifier(const Pokemon& theAttacker, const Move& theMove) const {
+// Terrain base-power modifier, on the 4096 scale used by the games (4096 = x1).
+// Gen 8+ values: Grassy/Psychic/Electric boost the matching type by 5325/4096 (~x1.3, it was x1.5 in Gen 7)
+// when the ATTACKER is grounded; Misty halves Dragon moves and Grassy halves Earthquake/Bulldoze when the
+// TARGET (this) is grounded. theMove must already carry its final type (after *-ate / Tera Blast).
+unsigned int Pokemon::calculateTerrainModifier(const Pokemon& theAttacker, const Move& theMove) const {
+    const Move::Terrain terrain = theMove.getTerrain();
     if( theAttacker.isGrounded() ) {
-        if( theMove.getTerrain() == Move::Terrain::GRASSY && theMove.getMoveType() == Type::Grass ) return 1.5;
-        else if( theMove.getTerrain() == Move::Terrain::PSYCHIC && theMove.getMoveType() == Type::Psychic ) return 1.5;
-        else if( theMove.getTerrain() == Move::Terrain::ELECTRIC && theMove.getMoveType() == Type::Electric ) return 1.5;
-        else if( theMove.getTerrain() == Move::Terrain::MISTY && theMove.getMoveType() == Type::Dragon ) return 0.5;
-        else return 1;
+        if( terrain == Move::Terrain::GRASSY && theMove.getMoveType() == Type::Grass ) return 5325;
+        if( terrain == Move::Terrain::PSYCHIC && theMove.getMoveType() == Type::Psychic ) return 5325;
+        if( terrain == Move::Terrain::ELECTRIC && theMove.getMoveType() == Type::Electric ) return 5325;
     }
-
-    else return 1;
+    if( isGrounded() ) {
+        if( terrain == Move::Terrain::MISTY && theMove.getMoveType() == Type::Dragon ) return 2048;
+        if( terrain == Move::Terrain::GRASSY && (theMove.getMoveIndex() == Moves::Earthquake || theMove.getMoveIndex() == Moves::Bulldoze) ) return 2048;
+    }
+    return 4096;
 }
 
 float Pokemon::calculateStabModifier(const Pokemon& theAttacker, const Move& theMove) const {
@@ -379,35 +385,7 @@ float Pokemon::calculateOtherModifier(const Pokemon& theAttacker, const Move& th
     // that matches exactly for the common 1HKO/first-hit case this tool is built around).
     if( theAttacker.getItem() == Items::Normal_Gem && theMove.getMoveType() == Type::Normal ) modifier = modifier * 1.3;
 
-    // Type-boosting items (×1.2 to matching type)
-    {
-        static const struct { Items item; Type type; } TYPE_ITEMS[] = {
-            { Items::Black_Belt,     Type::Fighting },
-            { Items::Black_Glasses,  Type::Dark      },
-            { Items::Charcoal,       Type::Fire      },
-            { Items::Dragon_Fang,    Type::Dragon    },
-            { Items::Fairy_Feather,  Type::Fairy     },
-            { Items::Hard_Stone,     Type::Rock      },
-            { Items::Magnet,         Type::Electric  },
-            { Items::Metal_Coat,     Type::Steel     },
-            { Items::Miracle_Seed,   Type::Grass     },
-            { Items::Mystic_Water,   Type::Water     },
-            { Items::Never_Melt_Ice, Type::Ice       },
-            { Items::Poison_Barb,    Type::Poison    },
-            { Items::Sharp_Beak,     Type::Flying    },
-            { Items::Silk_Scarf,     Type::Normal    },
-            { Items::Silver_Powder,  Type::Bug       },
-            { Items::Soft_Sand,      Type::Ground    },
-            { Items::Spell_Tag,      Type::Ghost     },
-            { Items::Twisted_Spoon,  Type::Psychic   },
-        };
-        for( auto& ti : TYPE_ITEMS ) {
-            if( theAttacker.getItem() == ti.item && theMove.getMoveType() == ti.type ) {
-                modifier = modifier * 1.2f;
-                break;
-            }
-        }
-    }
+    // Type-boosting items (Charcoal, Miracle Seed...) are a base-power modifier: see getDamage().
 
     // Water Bubble (attacker): 2× Water-type moves
     if( theAttacker.getAbility() == Ability::Water_Bubble && theMove.getMoveType() == Type::Water ) modifier = modifier * 2.0f;
@@ -814,6 +792,46 @@ std::vector<int> Pokemon::getDamage(const Pokemon& theAttacker, Move theMove) co
 
     theMove.setBasePower(calculateMoveBasePowerInAttack(theAttacker, theMove));
 
+    // Base-power modifiers that depend on the move's FINAL type (after *-ate / Tera Blast): terrain and the
+    // x1.2 type-boosting items. As in the games (and Showdown), they are chained on the 4096 scale and applied
+    // to the base power once, instead of as separate multipliers on the final damage.
+    {
+        static const struct { Items item; Type type; } TYPE_ITEMS[] = {
+            { Items::Black_Belt,     Type::Fighting },
+            { Items::Black_Glasses,  Type::Dark      },
+            { Items::Charcoal,       Type::Fire      },
+            { Items::Dragon_Fang,    Type::Dragon    },
+            { Items::Fairy_Feather,  Type::Fairy     },
+            { Items::Hard_Stone,     Type::Rock      },
+            { Items::Magnet,         Type::Electric  },
+            { Items::Metal_Coat,     Type::Steel     },
+            { Items::Miracle_Seed,   Type::Grass     },
+            { Items::Mystic_Water,   Type::Water     },
+            { Items::Never_Melt_Ice, Type::Ice       },
+            { Items::Poison_Barb,    Type::Poison    },
+            { Items::Sharp_Beak,     Type::Flying    },
+            { Items::Silk_Scarf,     Type::Normal    },
+            { Items::Silver_Powder,  Type::Bug       },
+            { Items::Soft_Sand,      Type::Ground    },
+            { Items::Spell_Tag,      Type::Ghost     },
+            { Items::Twisted_Spoon,  Type::Psychic   },
+        };
+        Move typed_move = theMove;
+        calculateMoveTypeInAttack(theAttacker, typed_move);
+
+        unsigned int chain = 4096;
+        auto chainMod = [&chain](unsigned int theMod) { chain = (chain * theMod + 2048) >> 12; };
+        for( auto& ti : TYPE_ITEMS ) {
+            if( theAttacker.getItem() == ti.item && typed_move.getMoveType() == ti.type ) { chainMod(4915); break; }
+        }
+        chainMod(calculateTerrainModifier(theAttacker, typed_move));
+
+        if( chain != 4096 ) {
+            int bp = pokeRound(theMove.getBasePower() * chain / 4096.0f);
+            theMove.setBasePower(bp < 1 ? 1 : bp);
+        }
+    }
+
     unsigned int base_damage = floor(floor((floor((2 * getLevel()) / 5 + 2) * theMove.getBasePower() * attack) / defense) / 50 + 2);
     if( base_damage == 0 ) base_damage = 1;
 
@@ -822,7 +840,7 @@ std::vector<int> Pokemon::getDamage(const Pokemon& theAttacker, Move theMove) co
 
     //calculating move modifiers
     theMove.setModifier().setWeatherModifier(calculateWeatherModifier(theMove)); //WEATHER
-    theMove.setModifier().setTerrainModifier(calculateTerrainModifier(theAttacker, theMove)); //TERRAIN
+    theMove.setModifier().setTerrainModifier(1); //TERRAIN: applied to the base power above
     theMove.setModifier().setStabModifier(calculateStabModifier(theAttacker, theMove)); //STAB
     theMove.setModifier().setTargetModifier(calculateTargetModifier(theMove)); //TARGET
     theMove.setModifier().setCritModifier(calculateCritModifier(theMove)); //CRIT
