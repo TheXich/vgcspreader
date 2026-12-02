@@ -191,7 +191,7 @@ static constexpr int remap[] = {0, 1, 2, 5, 3, 4};
 Uno por línea, en el mismo orden que el enum correspondiente:
 - `moves.txt` — 421 nombres (sincronizado con `Moves` enum)
 - `species.txt` — 1026 nombres (Pokédex)
-- `abilities.txt` — 276 nombres (sincronizado con el enum `Ability`; índice 275 = Unseen Fist)
+- `abilities.txt` — 279 nombres (sincronizado con el enum `Ability`; índice 275 = Unseen Fist, 276–278 = Special Order, Transistor, Dragon's Maw)
 - `items.txt` — 56 nombres (sincronizado con `Items` enum; índice 0 = None, índice 54 = Leftovers, índice 55 = Normal Gem)
 - `types.txt` — 18 nombres
 - `natures.txt` — 25 nombres (Hardy…Quirky, sin "Auto")
@@ -419,6 +419,8 @@ El clima se actualiza automáticamente en dos momentos distintos:
 | `Scrappy` | Normal y Lucha golpean a Fantasma |
 | `Collision_Course` / `Electro_Drift` | ×1.333 si el movimiento es super-efectivo |
 | `Fire_Mane` | ×1.5 a movimientos de tipo Fuego (Mega Pyroar, Gen 10) |
+| `Transistor` | ×5325/4096 (≈×1.3) a movimientos de tipo Eléctrico (Regieleki, legal desde M-D) |
+| `Dragons_Maw` | ×1.5 a movimientos de tipo Dragón (Regidrago, legal desde M-D) |
 
 ### Habilidades de campo (Ruin abilities) + Helping Hand
 
@@ -630,13 +632,16 @@ with open('db/personal_species.bin', 'wb') as f: f.write(data)
 > Serebii y RotomPicks ese mismo día, con Regulation M-B todavía vigente (terminaba el 9 de septiembre de
 > 2026). **Regulation M-C añadida el 9 de septiembre de 2026**, el mismo día en que entró en vigor
 > (9 de septiembre de 2026 - 2 de diciembre de 2026), roster capturado de
-> `serebii.net/pokemonchampions/rankedbattle/regulationm-c.shtml`.
+> `serebii.net/pokemonchampions/rankedbattle/regulationm-c.shtml`. **Regulation M-D añadida el 2 de diciembre
+> de 2026**, el día en que entró en vigor (2 de diciembre de 2026 - 3 de marzo de 2027), roster capturado de
+> `serebii.net/pokemonchampions/rankedbattle/regulationm-d.shtml`.
 
 El combo **"Format:"** en la parte superior de la ventana principal decide qué especies, qué formas y qué objetos ofrece **toda** la aplicación. Opciones (listadas de más nueva a más antigua):
 
 | Opción | Contenido |
 |--------|-----------|
-| `Champions Reg. M-C` | **Por defecto.** 231 especies / 330 combinaciones especie-forma, 41 de los 56 objetos |
+| `Champions Reg. M-D` | **Por defecto.** 254 especies / 362 combinaciones especie-forma, 45 de los 56 objetos |
+| `Champions Reg. M-C` | 231 especies / 330 combinaciones especie-forma, 41 de los 56 objetos |
 | `Champions Reg. M-B` | 208 especies / 298 combinaciones especie-forma, 40 de los 56 objetos |
 | `Champions Reg. M-A` | 186 especies / 260 combinaciones especie-forma, 39 de los 56 objetos |
 | `National Dex` | Sin filtro: los 1025 Pokémon, todas las formas y los 55 objetos (comportamiento histórico) |
@@ -653,7 +658,7 @@ Regulation::getFirstLegalForm(dex)      // -1 si la especie está prohibida
 Regulation::isItemLegal(item_index)     // índice del enum Items
 ```
 
-Las tablas son arrays estáticos ordenados de `(dex << 8) | form` (`std::binary_search`). **M-B es aditiva sobre M-A**: `CHAMPIONS_MA_FORMS` contiene el roster completo de M-A y `CHAMPIONS_MB_NEW_FORMS` solo los 38 añadidos (22 especies + 16 Megas). **M-C es aditiva sobre M-B**: `CHAMPIONS_MC_NEW_FORMS` añade 32 combinaciones especie-forma más (23 especies nuevas + las formas "Mega X Z" de Absol/Garchomp/Lucario, cuya Mega clásica ya era legal desde M-A). El índice de forma es el mismo que usa `personal_species.bin`, así que las Mega Evoluciones son formas alternativas normales — prohibir Mega Lucario Z / Mega Garchomp Z (legales por fin en M-C) consistía simplemente en no listar esa forma en M-A/M-B.
+Las tablas son arrays estáticos ordenados de `(dex << 8) | form` (`std::binary_search`). **M-B es aditiva sobre M-A**: `CHAMPIONS_MA_FORMS` contiene el roster completo de M-A y `CHAMPIONS_MB_NEW_FORMS` solo los 38 añadidos (22 especies + 16 Megas). **M-C es aditiva sobre M-B**: `CHAMPIONS_MC_NEW_FORMS` añade 32 combinaciones especie-forma más (23 especies nuevas + las formas "Mega X Z" de Absol/Garchomp/Lucario, cuya Mega clásica ya era legal desde M-A). **M-D es aditiva sobre M-C**: `CHAMPIONS_MD_NEW_FORMS` añade 32 combinaciones más (23 especies nuevas, entre ellas los primeros sub-legendarios: Regis, Latias/Latios, Heatran y el trío Espadas de la Justicia; las Megas de Latias/Latios/Heatran; las 3 formas de Tatsugiri con sus 3 Megas; y Greninja Battle Bond, forma 1). El índice de forma es el mismo que usa `personal_species.bin`, así que las Mega Evoluciones son formas alternativas normales — prohibir Mega Lucario Z / Mega Garchomp Z (legales por fin en M-C) consistía simplemente en no listar esa forma en M-A/M-B.
 
 > **Bug histórico corregido al añadir M-C**: `MainWindow::isGMaxForm` (`source/gui/mainwindow.cpp`) tenía
 > `{448,2}` hardcodeado como forma G-Max, pero esa forma es en realidad Mega Lucario Z. Mientras esa forma
@@ -661,6 +666,19 @@ Las tablas son arrays estáticos ordenados de `(dex << 8) | form` (`std::binary_
 > vez), pero al legalizarla en M-C `isGMaxForm` seguía ocultándola del combo de formas silenciosamente. Se
 > quitó `{448,2}` del set `gmax_forms`; esto también corrige National Dex, donde esa forma llevaba tiempo
 > oculta sin motivo real (Lucario no tiene G-Max en el juego real).
+
+> **Mapeo de formas de M-D**: Tatsugiri (#978) en el binario sigue el orden de `pokedex.ts`: 0 Curly, 1 Droopy,
+> 2 Stretchy, 3 Curly-Mega, 4 Droopy-Mega, 5 Stretchy-Mega (iconos Serebii `978`, `-d`, `-s`, `-m`, `-md`, `-ms`).
+> El sprite `978-4.png` era en realidad el de Curly-Mega (el script `fix_mega_sprites.py` lo mapeaba mal); se
+> sustituyó por Droopy-Mega y se añadieron `978-3.png` y `978-5.png` (minisprites de Smogon, 32×28, centrados sin
+> reescalar en un lienzo transparente de 40×30). Greninja Battle Bond aparece en Serebii con el icono `658.png`
+> sin sufijo pero etiquetado "(Battle Bond)": es la forma 1 del binario (stats idénticos a la base, habilidad
+> Battle Bond).
+>
+> **Habilidades parcheadas en `personal_species.bin` para M-D** (slot 0): Mega Heatran (#485-1) → Water
+> Compaction (195), según Serebii y Showdown; Mega Tatsugiri (#978-3/4/5) → Special Order (276); Regieleki →
+> Transistor (277); Regidrago → Dragon's Maw (278). Regieleki y Regidrago tenían `No Ability` (0).
+> Ojo: el índice de una habilidad es **línea de `abilities.txt` − 1** (Water Compaction está en la línea 196).
 
 ### Identificar el índice de forma correcto a partir de Serebii
 
@@ -692,7 +710,7 @@ tú mismo antes de dar la forma por terminada.
 
 > `Normal_Gem` añadido el **9 de septiembre de 2026**, en la misma sesión que el roster de Regulation M-C.
 
-De los 56 objetos del programa, Champions **no** tiene: Assault Vest, Choice Band, Choice Specs, Booster Energy, Clear Amulet, Covert Cloak, Loaded Dice, Mirror Herb, Punching Glove, Eviolite y las bayas de confusión (Aguav, Figy, Iapapa, Mago, Wiki). **Life Orb** no existe en M-A y se añadió en M-B (junto con Big Root, Damp Rock, Expert Belt, Heat Rock, Icy Rock, Iron Ball, Light Clay, Metronome, Muscle Band, Shed Shell, Smooth Rock, Wide Lens, Wise Glasses y Zoom Lens, ninguno de los cuales está modelado todavía). **Normal Gem** no existe hasta M-B y se añadió en M-C — es el único de los 12 objetos nuevos de M-C con efecto modelable en esta calculadora (los otros 11 se documentan como pendientes más abajo).
+De los 56 objetos del programa, Champions **no** tiene (hasta M-C): Assault Vest, Choice Band, Choice Specs, Booster Energy, Clear Amulet, Covert Cloak, Loaded Dice, Mirror Herb, Punching Glove, Eviolite y las bayas de confusión (Aguav, Figy, Iapapa, Mago, Wiki). **Life Orb** no existe en M-A y se añadió en M-B (junto con Big Root, Damp Rock, Expert Belt, Heat Rock, Icy Rock, Iron Ball, Light Clay, Metronome, Muscle Band, Shed Shell, Smooth Rock, Wide Lens, Wise Glasses y Zoom Lens, ninguno de los cuales está modelado todavía). **Normal Gem** no existe hasta M-B y se añadió en M-C — es el único de los 12 objetos nuevos de M-C con efecto modelable en esta calculadora (los otros 11 se documentan como pendientes más abajo). **M-D** añade 8 objetos: **Choice Band, Choice Specs, Assault Vest y Mirror Herb**, que ya existían en el enum y ahora pasan a ser legales (en `isItemLegalInMA` están en un bloque propio "added later, in Regulation M-D"), y Toxic Orb, Flame Orb, Weakness Policy y Adrenaline Orb, que **no** se añadieron (ver Pendientes).
 
 `Items::Normal_Gem` (añadido al final del enum, tras `Leftovers`, para no romper los valores existentes) da ×1.3 a los movimientos de tipo Normal del propio atacante — implementado en `calculateOtherModifier` (`source/pokemon.cpp`), junto al ×1.3 de Life Orb. En el juego real la gema se consume tras el primer golpe que boostea; esta calculadora no modela consumo de objetos entre golpes/turnos, así que el ×1.3 se aplica sin condición — una aproximación exacta para el caso de uso típico (calcular un 1HKO o el primer golpe), pero optimista si se configura un ataque Normal en un turno posterior al primero dentro de un cálculo multi-turno.
 
@@ -887,4 +905,6 @@ Los objetos siguen existiendo con nombre (ObjectName) para los `findChild<>` que
 - Las regulaciones de Champions también restringen los **movimientos** (502 legales en M-B); el combo de movimientos todavía no se filtra por formato
 - El formato seleccionado no se recuerda entre ejecuciones: siempre arranca en `Regulation::DEFAULT_FORMAT`
 - De los 12 objetos nuevos listados por Serebii para Regulation M-C, **Normal Gem** se añadió (ver sección "Objetos" arriba); los otros 11 (Leek, Rocky Helmet, Air Balloon, Red Card, Binding Band, Eject Button, Terrain Extender y las 4 Seeds de terreno) **no se han añadido** al enum `Items` / `db/items.txt` / `personal_items.bin`: ninguno tiene mecánica modelada en esta calculadora (recoil al atacante, crit-ratio por stage, semillas reactivas a terreno, o — en el caso de Red Card/Eject Button — cualquier concepto de cambio de Pokémon, que no existe en absoluto en este cálculo de un solo turno/KO). Esto sigue el mismo precedente que los 14 objetos de M-B sin modelar (Big Root, Damp Rock, etc., ver sección "Objetos" arriba): se documentan como pendientes en vez de añadirse a medias sin efecto real.
+- De los 8 objetos nuevos de Regulation M-D, **Toxic Orb, Flame Orb, Weakness Policy y Adrenaline Orb** no se han añadido al enum `Items`: ninguno cambia el daño de un golpe aislado (los Orbs solo infligen estado — para Guts/Marvel Scale basta con poner el estado a mano —, Weakness Policy actúa tras recibir un súper eficaz y Adrenaline Orb solo sube Velocidad).
+- **Special Order** (Mega Tatsugiri, +1 SpAtk al entrar) está en el enum y en el binario pero **no** aplica el +1 automáticamente: igual que Intimidate, hay que poner el stage a mano.
 - El pool total de SPs es **66** (`MAX_EVS = 66` en `pokemon.cpp`), con máximo **32** por stat (`MAX_EVS_SINGLE_STAT = 32`). El cálculo de spreads óptimos usa la suma de SPs asignados como proxy de "coste total" y respeta ambos límites.

@@ -8,10 +8,11 @@
 /*
 Legal rosters for the Pokemon Champions Ranked Battle regulations.
 
-Sources (checked 2026-09-07, M-C checked 2026-09-09):
+Sources (checked 2026-09-07, M-C checked 2026-09-09, M-D checked 2026-12-02):
   https://www.serebii.net/pokemonchampions/rankedbattle/regulationm-a.shtml
   https://www.serebii.net/pokemonchampions/rankedbattle/regulationm-b.shtml
   https://www.serebii.net/pokemonchampions/rankedbattle/regulationm-c.shtml
+  https://www.serebii.net/pokemonchampions/rankedbattle/regulationm-d.shtml
   https://rotompicks.com/en/m-a/items/  and  https://rotompicks.com/en/items/   (held item pools)
 
 Regulation M-A ran April 8th 2026 - June 17th 2026 (260 legal species/form combinations).
@@ -21,6 +22,10 @@ Regulation M-C runs September 9th 2026 - December 2nd 2026 and is additive over 
 whole M-B roster and added 23 more species (330 legal species/form combinations total), including
 the "Mega X Z" evolutions of Absol, Garchomp and Lucario, identified on Serebii by the "-mz" icon
 suffix (the classic Mega of those three was already legal since M-A).
+Regulation M-D runs December 2nd 2026 - March 3rd 2027 and is additive over M-C: it kept the whole
+M-C roster and added 32 more species/form combinations (362 total), the first Sub Legendaries
+(the Regis, Latias/Latios, Heatran, the Swords of Justice), Mega Latias/Latios/Heatran, all three
+Tatsugiri forms with their three Megas, and Battle Bond Greninja. It also added 8 held items.
 
 Each entry is a (National Dex number, form index) pair, where the form index matches the one used by
 personal_species.bin (0 = base form, 1 = first alternate form, ...). Mega Evolutions are ordinary
@@ -89,20 +94,26 @@ static const uint32_t CHAMPIONS_MC_NEW_FORMS[] = {
     P(876,0), P(876,1), P(923,0), P(930,0), P(931,0), P(943,0), P(998,0), P(998,1),
 };
 
+//Pokemon and forms introduced by Regulation M-D on top of the M-C roster.
+//Tatsugiri: forms 1/2 are Droopy/Stretchy, 3/4/5 are the Curly/Droopy/Stretchy Megas (pokedex.ts order).
+//Greninja form 1 is Battle Bond Greninja (the base form and Mega Greninja, form 3, were legal since M-A).
+static const uint32_t CHAMPIONS_MD_NEW_FORMS[] = {
+    P(326,0), P(330,0), P(335,0), P(336,0), P(352,0), P(377,0), P(378,0), P(379,0),
+    P(380,0), P(380,1), P(381,0), P(381,1), P(474,0), P(485,0), P(485,1), P(486,0),
+    P(615,0), P(638,0), P(639,0), P(640,0), P(658,1), P(894,0), P(895,0), P(945,0),
+    P(973,0), P(977,0), P(978,0), P(978,1), P(978,2), P(978,3), P(978,4), P(978,5),
+};
+
 #undef P
 
 //Items that Regulation M-A left out of the game's held item pool, among the ones this program knows about
 static bool isItemLegalInMA(const unsigned int theItemIndex) {
     switch(theItemIndex) {
         //not available in Pokemon Champions at all
-        case Items::Assault_Vest:
-        case Items::Choice_Band:
-        case Items::Choice_Specs:
         case Items::Booster_Energy:
         case Items::Clear_Amulet:
         case Items::Covert_Cloak:
         case Items::Loaded_Dice:
-        case Items::Mirror_Herb:
         case Items::Punching_Glove:
         case Items::Eviolite:
         //the confusion-healing pinch berries are not part of the Champions item pool either
@@ -111,6 +122,11 @@ static bool isItemLegalInMA(const unsigned int theItemIndex) {
         case Items::Iapapa_Berry:
         case Items::Mago_Berry_:
         case Items::Wiki_Berry:
+        //added later, in Regulation M-D
+        case Items::Assault_Vest:
+        case Items::Choice_Band:
+        case Items::Choice_Specs:
+        case Items::Mirror_Herb:
         //added later, in Regulation M-B
         case Items::Life_Orb:
         //added later, in Regulation M-C
@@ -125,6 +141,7 @@ static bool isItemLegalInMA(const unsigned int theItemIndex) {
 
 /*static*/ const char* Regulation::getName(const Format theFormat) {
     switch(theFormat) {
+        case CHAMPIONS_MD: return "Champions Reg. M-D";
         case CHAMPIONS_MC: return "Champions Reg. M-C";
         case CHAMPIONS_MB: return "Champions Reg. M-B";
         case CHAMPIONS_MA: return "Champions Reg. M-A";
@@ -142,10 +159,12 @@ static bool contains(const uint32_t* theTable, const size_t theSize, const uint3
 
     const uint32_t key = ((uint32_t)thePokedexNumber << 8) | (uint32_t)theForm;
     if( contains(CHAMPIONS_MA_FORMS, sizeof(CHAMPIONS_MA_FORMS) / sizeof(uint32_t), key) ) return true;
-    if( current != CHAMPIONS_MB && current != CHAMPIONS_MC ) return false;
+    if( current == CHAMPIONS_MA ) return false;
     if( contains(CHAMPIONS_MB_NEW_FORMS, sizeof(CHAMPIONS_MB_NEW_FORMS) / sizeof(uint32_t), key) ) return true;
-    if( current == CHAMPIONS_MC ) return contains(CHAMPIONS_MC_NEW_FORMS, sizeof(CHAMPIONS_MC_NEW_FORMS) / sizeof(uint32_t), key);
-    return false;
+    if( current == CHAMPIONS_MB ) return false;
+    if( contains(CHAMPIONS_MC_NEW_FORMS, sizeof(CHAMPIONS_MC_NEW_FORMS) / sizeof(uint32_t), key) ) return true;
+    if( current == CHAMPIONS_MC ) return false;
+    return contains(CHAMPIONS_MD_NEW_FORMS, sizeof(CHAMPIONS_MD_NEW_FORMS) / sizeof(uint32_t), key);
 }
 
 /*static*/ int Regulation::getFirstLegalForm(const unsigned int thePokedexNumber) {
@@ -167,6 +186,9 @@ static bool contains(const uint32_t* theTable, const size_t theSize, const uint3
         case CHAMPIONS_MA: return isItemLegalInMA(theItemIndex);
         case CHAMPIONS_MB: return isItemLegalInMA(theItemIndex) || theItemIndex == Items::Life_Orb;
         case CHAMPIONS_MC: return isItemLegalInMA(theItemIndex) || theItemIndex == Items::Life_Orb || theItemIndex == Items::Normal_Gem;
+        case CHAMPIONS_MD: return isItemLegalInMA(theItemIndex) || theItemIndex == Items::Life_Orb || theItemIndex == Items::Normal_Gem ||
+                                  theItemIndex == Items::Assault_Vest || theItemIndex == Items::Choice_Band ||
+                                  theItemIndex == Items::Choice_Specs || theItemIndex == Items::Mirror_Herb;
         default:           return true;
     }
 }

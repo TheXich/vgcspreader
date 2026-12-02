@@ -82,7 +82,7 @@ MainWindow::MainWindow() {
     regulation->setObjectName("regulation_combobox");
 
     //listed newest first, so the format most people play sits on top
-    static const Regulation::Format FORMAT_ORDER[] = { Regulation::CHAMPIONS_MC, Regulation::CHAMPIONS_MB, Regulation::CHAMPIONS_MA, Regulation::NATIONAL_DEX };
+    static const Regulation::Format FORMAT_ORDER[] = { Regulation::CHAMPIONS_MD, Regulation::CHAMPIONS_MC, Regulation::CHAMPIONS_MB, Regulation::CHAMPIONS_MA, Regulation::NATIONAL_DEX };
     for(const Regulation::Format format : FORMAT_ORDER) {
         regulation->addItem(tr(Regulation::getName(format)));
         regulation->setItemData(regulation->count() - 1, (int)format, Qt::UserRole);

@@ -278,7 +278,11 @@ enum Ability {
     // Gen 10 / Champions abilities
     Fire_Mane,   // 273: Mega Pyroar — boosts Fire-type moves by ×1.5
     Eelevate,    // 274: Mega Eelektross — Levitate + Beast Boost (Ground immunity; KO boost out of scope)
-    Unseen_Fist  // 275: Urshifu — contact moves ignore the target's Protect
+    Unseen_Fist,  // 275: Urshifu — contact moves ignore the target's Protect
+    // Regulation M-D abilities
+    Special_Order, // 276: Mega Tatsugiri — +1 SpAtk on entry (not applied automatically: set the stage by hand)
+    Transistor,    // 277: Regieleki — Electric-type moves ×1.3 (5325/4096, Gen 9+)
+    Dragons_Maw    // 278: Regidrago — Dragon-type moves ×1.5
 };
 
 #endif

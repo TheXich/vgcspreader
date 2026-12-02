@@ -64,7 +64,9 @@ SPRITE_NAMES = {
     "892-1": ["urshifu-rapidstrike"],   # only on PS gen5 (96x96) — will resize
     "952-1": ["scovillain-mega"],
     "970-1": ["glimmora-mega"],
-    "978-4": ["tatsugiri-curly-mega"],
+    "978-3": ["tatsugiri-curly-mega"],
+    "978-4": ["tatsugiri-droopy-mega"],
+    "978-5": ["tatsugiri-stretchy-mega"],
 }
 
 

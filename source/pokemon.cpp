@@ -393,6 +393,12 @@ float Pokemon::calculateOtherModifier(const Pokemon& theAttacker, const Move& th
     // Fire Mane (Mega Pyroar, Gen 10): 1.5× Fire-type moves
     if( theAttacker.getAbility() == Ability::Fire_Mane && theMove.getMoveType() == Type::Fire ) modifier = modifier * 1.5f;
 
+    // Transistor (Regieleki): 1.3× Electric-type moves (5325/4096 since Gen 9)
+    if( theAttacker.getAbility() == Ability::Transistor && theMove.getMoveType() == Type::Electric ) modifier = modifier * (5325.0f / 4096.0f);
+
+    // Dragon's Maw (Regidrago): 1.5× Dragon-type moves
+    if( theAttacker.getAbility() == Ability::Dragons_Maw && theMove.getMoveType() == Type::Dragon ) modifier = modifier * 1.5f;
+
     // Orichalcum Pulse (Gen 9): +ATK boost under sun.
     // Koraidon sets sun on entry automatically, so the boost is active by default.
     // Only suppressed if weather is explicitly overridden by Rain, Heavy Rain, or Strong Winds.

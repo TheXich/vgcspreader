@@ -1427,6 +1427,8 @@
         <file>db/sprites/9-2.png</file>
         <file>db/sprites/952-1.png</file>
         <file>db/sprites/970-1.png</file>
+        <file>db/sprites/978-3.png</file>
         <file>db/sprites/978-4.png</file>
+        <file>db/sprites/978-5.png</file>
     </qresource>
 </RCC>
