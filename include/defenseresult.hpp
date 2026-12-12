@@ -19,6 +19,7 @@ class DefenseResult {
         std::vector<std::vector<float>> def_ko_prob;
         std::vector<std::vector<std::vector<float>>> def_damage_perc;
         std::vector<std::vector<std::vector<int>>> def_damage_int; //we really should find a more suitable container :D
+        bool hp_goals_dropped = false; //true when no spread could meet the HP goals and still survive, so they were ignored
 
         bool isValid() const { return (hp_ev[0] != -2 && def_ev[0] != -2 && spdef_ev[0] != -2); }
         bool isEmpty() const { return (hp_ev[0] == -1 && def_ev[0] == -1 && spdef_ev[0] == -1); }

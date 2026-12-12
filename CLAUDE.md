@@ -467,7 +467,34 @@ Son cuatro flags del lado del **defensor**, guardados en la clase `Pokemon` (`pr
 - **`Unseen_Fist` (índice 275)** se añadió al enum `Ability` y a `db/abilities.txt` para esta funcionalidad, y se
   parcheó en `personal_species.bin` para las cuatro formas de Urshifu (#892), que tenían `No Ability` (0).
 
-### Notas críticas sobre habilidades
+### Objetivos de HP ("Optimize HP for:")
+
+> Añadido el **11 de diciembre de 2026**.
+
+Grupo de checkboxes en el panel del Pokémon propio (`mainwindow`, a la derecha de "Already assigned SPs"). Cada uno
+pide que el **HP final** caiga en una cifra concreta. Se guardan como bitmask `HPGoal` (`include/pokemon.hpp`) en
+`EVCalculationInput::hp_goals` → `Pokemon::hp_goals`.
+
+| Checkbox | HP buscado | Motivo |
+|----------|-----------|--------|
+| Substitute | 4n+1 | Sustituto cuesta floor(HP/4) y exige HP > coste: con 4n+1 se pueden poner 4 seguidos (con 4n, 3) |
+| Leftovers | 16n | No se pierde HP por redondeo en la cura de 1/16 |
+| Sitrus vs Super Fang | par | Super Fang / Ruination dejan exactamente el 50% → se activa la Sitrus |
+| Grassy Terrain | 16n | Igual que Leftovers |
+| Burn | 16n−1 | El daño de 1/16 se redondea lo más a la baja posible |
+| Leech Seed | 8n−1 | El daño de 1/8 se redondea lo más a la baja posible |
+
+- `Pokemon::hpGoalsMet(goals, hp)` devuelve el subconjunto de objetivos que cumple un HP.
+- `resistMoveLoop(..., applyHPGoals=true)` solo explora los SPs de HP cuyo HP cumple **el máximo número** de objetivos
+  alcanzable (así, objetivos incompatibles como Substitute + Leftovers se resuelven eligiendo el más barato de los dos),
+  y en esa pasada no usa el fallback de tolerancia de rolls.
+- `resistMove` hace primero esa pasada; si no hay ningún spread que sobreviva cumpliendo los objetivos, repite la
+  búsqueda normal sin ellos y marca `DefenseResult::hp_goals_dropped` (la supervivencia manda).
+- `ResultWindow` muestra el HP final y ✓/✗ por objetivo marcado (`hp_goals_label`).
+- Solo afectan al **número** de HP: no añaden daño de quemadura/Drenadoras ni curas al cálculo multi-turno.
+- Si no hay ataques defensivos, el HP no se optimiza (el resultado lo indica).
+
+
 - **`Huge_Power`/`Pure_Power`**: solo aplica ×2 al **atacante** en ataques físicos normales. En **Foul Play** aplica al **defensor** (correcto, porque Foul Play usa el ATK del defensor). En Photon Geyser, solo afecta a la rama de ATK, no a la de SpATK.
 - **`Dark_Aura`/`Fairy_Aura`**: verifican tanto `theAttacker.getAbility()` como `getAbility()` (defensor); antes solo chequeaba al defensor.
 - **`Orichalcum_Pulse`/`Hadron_Engine`**: lógica invertida — activos por defecto, suprimibles. Ver sección anterior.
@@ -903,6 +930,7 @@ Los objetos siguen existiendo con nombre (ObjectName) para los `findChild<>` que
 - Algunos sprites Champions no tienen minisprite en Smogon/PS aún: Raichu Mega (#26-2, #26-3), Lucario Gmax (#448-2) — se usan versiones redimensionadas de los Serebii 120×120. Formas Totem (Raticate #20, Marowak #105), Maushold-Three, Toxtricity-Low-Key-Gmax tampoco tienen minisprite disponible.
 - Los nombres de formas en la GUI son genéricos ("Form 1", "Form 2"…); hay código comentado que sugería usar `db/forms.txt` — pendiente de implementar nombres propios por forma
 - Las regulaciones de Champions también restringen los **movimientos** (502 legales en M-B); el combo de movimientos todavía no se filtra por formato
+- Los presets XML y `SavedCalculation` no guardan los objetivos de HP ("Optimize HP for:"); al cargar quedan como estén marcados
 - El formato seleccionado no se recuerda entre ejecuciones: siempre arranca en `Regulation::DEFAULT_FORMAT`
 - De los 12 objetos nuevos listados por Serebii para Regulation M-C, **Normal Gem** se añadió (ver sección "Objetos" arriba); los otros 11 (Leek, Rocky Helmet, Air Balloon, Red Card, Binding Band, Eject Button, Terrain Extender y las 4 Seeds de terreno) **no se han añadido** al enum `Items` / `db/items.txt` / `personal_items.bin`: ninguno tiene mecánica modelada en esta calculadora (recoil al atacante, crit-ratio por stage, semillas reactivas a terreno, o — en el caso de Red Card/Eject Button — cualquier concepto de cambio de Pokémon, que no existe en absoluto en este cálculo de un solo turno/KO). Esto sigue el mismo precedente que los 14 objetos de M-B sin modelar (Big Root, Damp Rock, etc., ver sección "Objetos" arriba): se documentan como pendientes en vez de añadirse a medias sin efecto real.
 - De los 8 objetos nuevos de Regulation M-D, **Toxic Orb, Flame Orb, Weakness Policy y Adrenaline Orb** no se han añadido al enum `Items`: ninguno cambia el daño de un golpe aislado (los Orbs solo infligen estado — para Guts/Marvel Scale basta con poner el estado a mano —, Weakness Policy actúa tras recibir un súper eficaz y Adrenaline Orb solo sube Velocidad).

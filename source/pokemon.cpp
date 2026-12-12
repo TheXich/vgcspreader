@@ -41,6 +41,7 @@ const float Pokemon::type_matrix[18][18] = {
 Pokemon::Pokemon(const unsigned int thePokedexNumber, const Stats& theStats) {
     current_hp_percentage = 100;
     abort_calculation = false;
+    hp_goals = HP_GOAL_NONE;
     tera_type = Type::Typeless;
     terastallized = false;
     ruin_sword = false;
@@ -1052,7 +1053,15 @@ DefenseResult Pokemon::resistMove(const std::vector<Turn>& theTurn, const std::v
         else simplified_type = Move::SPECIAL;
     }
 
-    auto results = resistMoveLoop(theTurn, theDefModifiers, simplified, simplified_type);
+    //with HP goals we first search only among the HP values that best meet them (exact rolls only);
+    //if none of those survives, survival wins: the goals are dropped and the usual search runs
+    bool hp_goals_dropped = false;
+    std::pair<std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>, std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>> results;
+    if( hp_goals != HP_GOAL_NONE ) {
+        results = resistMoveLoop(theTurn, theDefModifiers, simplified, simplified_type, true);
+        if( results.first.empty() && !abort_calculation ) hp_goals_dropped = true;
+    }
+    if( hp_goals == HP_GOAL_NONE || hp_goals_dropped ) results = resistMoveLoop(theTurn, theDefModifiers, simplified, simplified_type, false);
     //if no result has been found
     if( results.first.empty() && !abort_calculation ) { //checking any of the two would be good
         DefenseResult temp;
@@ -1074,6 +1083,7 @@ DefenseResult Pokemon::resistMove(const std::vector<Turn>& theTurn, const std::v
     }
 
     DefenseResult returnable;
+    returnable.hp_goals_dropped = hp_goals_dropped;
 
     for(unsigned int i = 0; i < RESULT_TYPE_NUM; i++) {
         const float WEIGHT = 2; //this is the weight used when calculating spreads more focused on hp (the bigger is weight the more they are focused on hp)
@@ -1165,7 +1175,7 @@ void Pokemon::recomputeDefenseDisplay(DefenseResult& theResult, const unsigned i
     }
 }
 
-std::pair<std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>, std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>> Pokemon::resistMoveLoop(const std::vector<Turn>& theTurn, const std::vector<defense_modifier>& theDefModifiers, const bool isSimplified, const Move::Category simplifiedType) {
+std::pair<std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>, std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>> Pokemon::resistMoveLoop(const std::vector<Turn>& theTurn, const std::vector<defense_modifier>& theDefModifiers, const bool isSimplified, const Move::Category simplifiedType, const bool applyHPGoals) {
     // Champions: each stat has 0-32 SPs (Stat Points), no shared pool
     const unsigned int MAX_EVS = 66;
     const unsigned int MAX_EVS_SINGLE_STAT = 32;
@@ -1187,8 +1197,25 @@ std::pair<std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>, std::vector<std::t
     results_buffer.resize(theTurn.size());
     for(auto it = results_buffer.begin(); it < results_buffer.end(); it++) it->resize(ARRAY_SIZE*ARRAY_SIZE*ARRAY_SIZE);
 
+    //HP goals: only the HP values meeting the most goals (among the reachable ones) are searched
+    std::vector<bool> hp_allowed(ARRAY_SIZE, true);
+    if( applyHPGoals && hp_goals != HP_GOAL_NONE ) {
+        Pokemon probe = defender;
+        std::vector<int> score(ARRAY_SIZE, -1);
+        int best_score = -1;
+        for(unsigned int sp = getEV(Stats::HP); sp < ARRAY_SIZE; sp++) {
+            probe.setEV(Stats::HP, sp);
+            unsigned int met = hpGoalsMet(hp_goals, probe.getStat(Stats::HP));
+            score[sp] = 0;
+            for(unsigned int b = 0; b < HP_GOAL_COUNT; b++) if( met & (1u << b) ) score[sp]++;
+            best_score = std::max(best_score, score[sp]);
+        }
+        for(unsigned int sp = 0; sp < ARRAY_SIZE; sp++) hp_allowed[sp] = (score[sp] == best_score);
+    }
+
     for(unsigned int hp_assigned = getEV(Stats::HP); hp_assigned < MAX_EVS_SINGLE_STAT + 1; hp_assigned = hp_assigned + calculateEVSNextStat(defender, Stats::HP, hp_assigned)) {
         defender.setEV(Stats::HP, hp_assigned);
+        if( !hp_allowed[hp_assigned] ) continue;
 
         for(unsigned int spdef_assigned = getEV(Stats::SPDEF); spdef_assigned < MAX_EVS_SINGLE_STAT + 1; spdef_assigned = spdef_assigned + calculateEVSNextStat(defender, Stats::SPDEF, spdef_assigned)) {
             if( isSimplified && simplifiedType == Move::PHYSICAL && spdef_assigned > getEV(Stats::SPDEF) ) break;
@@ -1234,7 +1261,8 @@ std::pair<std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>, std::vector<std::t
     std::vector<float> tolerances;
     tolerances.resize(theTurn.size(), 0);
 
-    if( results.empty() ) {
+    //with HP goals only exact results count: the caller retries without goals (and with the roll fallback) if needed
+    if( results.empty() && !(applyHPGoals && hp_goals != HP_GOAL_NONE) ) {
         while( (!roll_found || roll_count_min < (MIN_ROLL+1) * theTurn.size()) && roll_count < (MAX_ROLL+1) * theTurn.size() && !abort_calculation/*((MAX_ROLL+1)*(pow(MAX_ROLL+1, theTurn.size()-1))) used for the alternative version of the algorithm*/ ) {
             //for( auto it = tolerances.begin(); it < tolerances.end(); it++ ) qDebug() << *it;
 
@@ -1615,6 +1643,7 @@ void Pokemon::recomputeAttackDisplay(AttackResult& theResult, const unsigned int
 std::pair<DefenseResult, AttackResult> Pokemon::calculateEVSDistrisbution(const EVCalculationInput& theInput) {
     def_roll_thresholds = theInput.def_roll_thresholds;
     atk_roll_thresholds = theInput.atk_roll_thresholds;
+    hp_goals = theInput.hp_goals;
 
     // Auto nature: trigger if explicitly set to Auto, or if nature is neutral (doesn't affect any stat)
     auto isNeutralNature = [](Stats::Nature n) {
@@ -1808,6 +1837,17 @@ std::pair<DefenseResult, AttackResult> Pokemon::calculateEVSDistrisbution(const 
         setEV(Stats::DEF, tamp_def);
         return std::make_pair(def_result, atk_result);
     }
+}
+
+/*static*/ unsigned int Pokemon::hpGoalsMet(const unsigned int theGoals, const unsigned int theHP) {
+    unsigned int met = HP_GOAL_NONE;
+    if( (theGoals & HP_GOAL_SUBSTITUTE) && theHP % 4 == 1 ) met |= HP_GOAL_SUBSTITUTE;
+    if( (theGoals & HP_GOAL_LEFTOVERS) && theHP % 16 == 0 ) met |= HP_GOAL_LEFTOVERS;
+    if( (theGoals & HP_GOAL_SITRUS) && theHP % 2 == 0 ) met |= HP_GOAL_SITRUS;
+    if( (theGoals & HP_GOAL_GRASSY) && theHP % 16 == 0 ) met |= HP_GOAL_GRASSY;
+    if( (theGoals & HP_GOAL_BURN) && theHP % 16 == 15 ) met |= HP_GOAL_BURN;
+    if( (theGoals & HP_GOAL_LEECH_SEED) && theHP % 8 == 7 ) met |= HP_GOAL_LEECH_SEED;
+    return met;
 }
 
 float Pokemon::getDEFTier() const {

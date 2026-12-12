@@ -20,6 +20,7 @@ class ResultWindow : public QDialog {
         void setResultType(int index);
 
     private:
+        unsigned int result_hp_goals = 0; //HPGoal bitmask checked in the main window for this calculation
         QGroupBox* result_groupbox;
         QGroupBox* calc_groupbox;
 
@@ -44,6 +45,7 @@ class ResultWindow : public QDialog {
         QString getCompleteString(const Turn& theTurn, const Pokemon& theDefendingPokemon, const bool isDualDefense, const float theRoll, const std::vector<float>& theDamagePerc); //THIS IS A MONSTER A BEAUTIFUL MONSTEEEEEER
 
     public:
+        void setHPGoals(const unsigned int theGoals) { result_hp_goals = theGoals; }
         ResultWindow(QWidget* parent = nullptr, Qt::WindowFlags f = nullptr);
 
         void setResult(const Pokemon& thePokemon, const std::vector<defense_modifier>& theDefModifier, const std::vector<attack_modifier>& theAtkModifier, const std::vector<Turn>& theDefendTurns, const std::vector<Turn>& theAttackTurns, const std::vector<Pokemon>& theDefPokemonInAtk, const DefenseResult theDefenseResult, const AttackResult theAttackResult); //MONSTROUS

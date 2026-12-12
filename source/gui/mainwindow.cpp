@@ -21,6 +21,7 @@
 #include <QTabWidget>
 #include <QInputDialog>
 #include <QLineEdit>
+#include <QCheckBox>
 #include <qtconcurrentrun.h>
 
 #include "pokemon.hpp"
@@ -585,6 +586,21 @@ void MainWindow::createDefendingPokemonGroupBox() {
 
     defending_layout->addWidget(assigned_groupbox);
 
+    //HP goals: HP numbers the defensive search tries to hit (see HPGoal in pokemon.hpp)
+    QGroupBox* hp_goals_groupbox = new QGroupBox(tr("Optimize HP for:"));
+    hp_goals_groupbox->setObjectName("hp_goals_groupbox");
+    QVBoxLayout* hp_goals_layout = new QVBoxLayout;
+    hp_goals_groupbox->setLayout(hp_goals_layout);
+
+    for( const auto& goal : hpGoalCheckboxes() ) {
+        QCheckBox* checkbox = new QCheckBox(tr(goal.label));
+        checkbox->setObjectName(goal.object_name);
+        checkbox->setToolTip(tr(goal.tooltip));
+        hp_goals_layout->addWidget(checkbox);
+    }
+
+    defending_layout->addWidget(hp_goals_groupbox);
+
     //CONNECTING SIGNALS
     connect(species, SIGNAL(currentIndexChanged(int)), this, SLOT(setDefendingPokemonSpecies(int)));
     connect(forms, SIGNAL(currentIndexChanged(int)), this, SLOT(setDefendingPokemonForm(int)));
@@ -900,6 +916,9 @@ void MainWindow::clearAll() {
     defending_groupbox->findChild<QSpinBox*>("defending_spdefev_spinbox")->setValue(0);
     defending_groupbox->findChild<QSpinBox*>("defending_speev_spinbox")->setValue(0);
 
+    for( const auto& goal : hpGoalCheckboxes() )
+        if( QCheckBox* checkbox = defending_groupbox->findChild<QCheckBox*>(goal.object_name) ) checkbox->setChecked(false);
+
     moves_groupbox->findChild<QPushButton*>("moves_edit_button")->setEnabled(false);
     moves_groupbox->findChild<QPushButton*>("moves_delete_button")->setEnabled(false);
 
@@ -912,6 +931,32 @@ void MainWindow::clearAll() {
     modifiers_atk.clear();
     thresholds_atk.clear();
     defending_pokemons_in_attack.clear();
+}
+
+/*static*/ const std::vector<MainWindow::HPGoalCheckbox>& MainWindow::hpGoalCheckboxes() {
+    static const std::vector<HPGoalCheckbox> goals = {
+        {HP_GOAL_SUBSTITUTE, "hp_goal_substitute_checkbox", "Substitute (4n+1)",
+         "HP = 4n+1: Substitute costs floor(HP/4) and needs more HP than that, so 4n+1 allows one more Substitute than 4n"},
+        {HP_GOAL_LEFTOVERS, "hp_goal_leftovers_checkbox", "Leftovers (16n)",
+         "HP multiple of 16: no HP is lost to rounding in Leftovers recovery (1/16 per turn)"},
+        {HP_GOAL_SITRUS, "hp_goal_sitrus_checkbox", "Sitrus vs Super Fang (even)",
+         "Even HP: Super Fang / Ruination leave exactly 50% HP, so Sitrus Berry activates"},
+        {HP_GOAL_GRASSY, "hp_goal_grassy_checkbox", "Grassy Terrain (16n)",
+         "HP multiple of 16: no HP is lost to rounding in Grassy Terrain recovery (1/16 per turn)"},
+        {HP_GOAL_BURN, "hp_goal_burn_checkbox", "Burn (16n-1)",
+         "HP = 16n-1: burn damage (1/16 per turn) is rounded down as much as possible"},
+        {HP_GOAL_LEECH_SEED, "hp_goal_leech_seed_checkbox", "Leech Seed (8n-1)",
+         "HP = 8n-1: Leech Seed damage (1/8 per turn) is rounded down as much as possible"},
+    };
+    return goals;
+}
+
+unsigned int MainWindow::getHPGoals() const {
+    unsigned int goals = HP_GOAL_NONE;
+    for( const auto& goal : hpGoalCheckboxes() )
+        if( QCheckBox* checkbox = defending_groupbox->findChild<QCheckBox*>(goal.object_name) )
+            if( checkbox->isChecked() ) goals |= goal.goal;
+    return goals;
 }
 
 void MainWindow::clear(QAbstractButton* theButton) {
@@ -961,6 +1006,7 @@ void MainWindow::calculate() {
     input.priority = (Priority)moves_groupbox->findChild<QComboBox*>("prioritize_combobox")->currentIndex();
     input.def_roll_thresholds = thresholds_def;
     input.atk_roll_thresholds = thresholds_atk;
+    input.hp_goals = getHPGoals();
     future = QtConcurrent::run(selected_pokemon, &Pokemon::calculateEVSDistrisbution, input);
     future_watcher.setFuture(future);
 }
@@ -1236,6 +1282,7 @@ void MainWindow::calculateFinished() {
     if( !result.first.isAborted() && !result.second.isAborted()  ) { //if an abort has been requested we don't show the result window
         result_window->setModal(true);
 
+        result_window->setHPGoals(getHPGoals());
         result_window->setResult(*selected_pokemon, modifiers_def, modifiers_atk, turns_def, turns_atk, defending_pokemons_in_attack, result.first, result.second);
         result_window->show();
     }

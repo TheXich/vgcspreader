@@ -35,6 +35,18 @@ enum Priority {
     PRIORITY_ATTACK
 };
 
+// HP goals: optional HP-number targets the defensive search tries to hit (bitmask, see Pokemon::hpGoalsMet)
+enum HPGoal : unsigned int {
+    HP_GOAL_NONE       = 0,
+    HP_GOAL_SUBSTITUTE = 1 << 0, // HP = 4n+1: one more Substitute (cost floor(HP/4), needs HP > cost)
+    HP_GOAL_LEFTOVERS  = 1 << 1, // HP = 16n: max Leftovers recovery (floor(HP/16))
+    HP_GOAL_SITRUS     = 1 << 2, // HP even: Super Fang leaves exactly 50% so Sitrus Berry activates
+    HP_GOAL_GRASSY     = 1 << 3, // HP = 16n: max Grassy Terrain recovery (floor(HP/16))
+    HP_GOAL_BURN       = 1 << 4, // HP = 16n-1: min burn damage (floor(HP/16))
+    HP_GOAL_LEECH_SEED = 1 << 5, // HP = 8n-1: min Leech Seed damage (floor(HP/8))
+    HP_GOAL_COUNT      = 6
+};
+
 enum Status {
     NO_STATUS,
     BURNED,
@@ -67,6 +79,7 @@ class Pokemon {
         bool abort_calculation; //this variable is needed to request a stop for the resistMove function
         std::vector<float> def_roll_thresholds; // per-turn max allowed KO prob (0=survive all, 6.25=survive 93.75%, ...)
         std::vector<float> atk_roll_thresholds; // per-turn min required KO prob (100=KO all, 93.75=KO 93.75%, ...)
+        unsigned int hp_goals; // HPGoal bitmask the defensive search tries to satisfy
 
         // Per-turn field ability flags (set before each damage call)
         bool ruin_sword;    // Sword of Ruin active: ×0.75 to this Pokémon's DEF
@@ -103,7 +116,7 @@ class Pokemon {
         void recomputeAttackDisplay(AttackResult& theResult, const unsigned int theIndex, const std::vector<Turn>& theTurn, const std::vector<Pokemon>& theDefendingPokemon, const std::vector<attack_modifier>& theAtkModifier) const;
         void recursiveDamageCalculation(Pokemon theDefendingPokemon, std::vector<int>& theIntVector, std::vector<bool>& theBerryVector, std::vector<std::pair<Pokemon, Move>>& theVector, const unsigned int theHitNumber, std::vector<std::pair<Pokemon, Move>>::iterator& it) const;
         uint8_t calculateEVSNextStat(Pokemon thePokemon, const Stats::Stat& theStat, const unsigned int theStartingEVS) const;
-        std::pair<std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>, std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>> resistMoveLoop(const std::vector<Turn>& theTurn, const std::vector<defense_modifier>& theDefModifiers, const bool isSimplified, const Move::Category simplifiedType); //returns a pair because the two vectors are used for two different euristhics
+        std::pair<std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>, std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>> resistMoveLoop(const std::vector<Turn>& theTurn, const std::vector<defense_modifier>& theDefModifiers, const bool isSimplified, const Move::Category simplifiedType, const bool applyHPGoals); //returns a pair because the two vectors are used for two different euristhics
         void resistMoveLoopThread(Pokemon theDefender, const std::vector<Turn>& theTurn, std::vector<std::tuple<uint8_t, uint8_t, uint8_t>>& theResult, const std::vector<defense_modifier>& theDefModifiers, std::vector<std::vector<float>>& theResultBuffer, const unsigned int theAssignableEVS); //IS THIS A MONSTER? YES IT IS, FORGIVE ME
 
     public:
@@ -181,6 +194,8 @@ class Pokemon {
         float getKOProbability(const Turn& theTurn) const;
         FinalResult calculateEVSDistrisbution(const EVCalculationInput& theInput); //this function is generally not thread safe, we call it in a separate thread but we know what we're doing :D
         int outspeedPokemon(const std::vector<Pokemon>& theVector);
+
+        static unsigned int hpGoalsMet(const unsigned int theGoals, const unsigned int theHP); //subset of theGoals that theHP satisfies
 };
 
 class EVCalculationInput { //this class is here to encapsulate the input for the evs distribution calculation function (which has 6 arguments and Qtconcurrent does not like it
@@ -193,6 +208,7 @@ class EVCalculationInput { //this class is here to encapsulate the input for the
         Priority priority;
         std::vector<float> def_roll_thresholds; // per-turn max KO prob allowed (empty = all 0.0)
         std::vector<float> atk_roll_thresholds; // per-turn min KO prob required (empty = all 100.0)
+        unsigned int hp_goals = HP_GOAL_NONE; // HPGoal bitmask
 };
 
 #endif

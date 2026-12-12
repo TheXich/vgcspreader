@@ -69,6 +69,12 @@ void ResultWindow::createResultGroupBox() {
     remaining_evs->setObjectName("remaining_evs");
     result_layout->addWidget(remaining_evs);
 
+    QLabel* hp_goals_label = new QLabel;
+    hp_goals_label->setObjectName("hp_goals_label");
+    hp_goals_label->setWordWrap(true);
+    hp_goals_label->setVisible(false);
+    result_layout->addWidget(hp_goals_label);
+
     result_layout->addSpacing(15);
 
     QLabel* def_score = new QLabel(tr("Defense Score: ")+"0");
@@ -165,6 +171,7 @@ void ResultWindow::setResult(const Pokemon& thePokemon, const std::vector<defens
         result_groupbox->findChild<QLabel*>("def_score")->setVisible(false);
         result_groupbox->findChild<QLabel*>("spdef_score")->setVisible(false);
         result_groupbox->findChild<QLabel*>("chosen_nature_label")->setVisible(false);
+        result_groupbox->findChild<QLabel*>("hp_goals_label")->setVisible(false);
 
         calc_groupbox->setVisible(false);
     }
@@ -185,6 +192,7 @@ void ResultWindow::setResult(const Pokemon& thePokemon, const std::vector<defens
         result_groupbox->findChild<QLabel*>("no_input_label")->setVisible(true);
         result_groupbox->findChild<QLabel*>("sprite")->setVisible(false);
         result_groupbox->findChild<QLabel*>("chosen_nature_label")->setVisible(false);
+        result_groupbox->findChild<QLabel*>("hp_goals_label")->setVisible(false);
 
         calc_groupbox->setVisible(false);
     }
@@ -646,6 +654,28 @@ void ResultWindow::setResultType(int index) {
         tier_buffer.setEV(Stats::HP, safe_hp);
         tier_buffer.setEV(Stats::DEF, safe_def);
         tier_buffer.setEV(Stats::SPDEF, safe_spdef);
+
+        //HP goals: which of the checked ones the final HP stat meets
+        QLabel* hp_goals_label = result_groupbox->findChild<QLabel*>("hp_goals_label");
+        if( result_hp_goals != HP_GOAL_NONE ) {
+            static const std::pair<HPGoal, const char*> GOAL_NAMES[] = {
+                {HP_GOAL_SUBSTITUTE, "Substitute (4n+1)"}, {HP_GOAL_LEFTOVERS, "Leftovers (16n)"},
+                {HP_GOAL_SITRUS, "Sitrus vs Super Fang (even)"}, {HP_GOAL_GRASSY, "Grassy Terrain (16n)"},
+                {HP_GOAL_BURN, "Burn (16n-1)"}, {HP_GOAL_LEECH_SEED, "Leech Seed (8n-1)"}
+            };
+            unsigned int final_hp = tier_buffer.getStat(Stats::HP);
+            unsigned int met = Pokemon::hpGoalsMet(result_hp_goals, final_hp);
+            QString text = tr("HP: ") + QString::number(final_hp);
+            for( const auto& goal : GOAL_NAMES ) {
+                if( !(result_hp_goals & goal.first) ) continue;
+                text += "\n" + QString((met & goal.first) ? "\u2713 " : "\u2717 ") + tr(goal.second);
+            }
+            if( result_def.hp_goals_dropped ) text += "\n" + tr("(no spread meeting the HP goals survives, so they were ignored)");
+            else if( result_def.isEmptyInput() ) text += "\n" + tr("(no defensive moves: HP SPs were not optimized)");
+            hp_goals_label->setText(text);
+            hp_goals_label->setVisible(true);
+        }
+        else hp_goals_label->setVisible(false);
 
         result_groupbox->findChild<QLabel*>("def_score")->setText(tr("Def. Score: ")+QString::number(tier_buffer.getDEFTier(), 'f', 1));
         result_groupbox->findChild<QLabel*>("spdef_score")->setText(tr("Sp. Def. Score: ")+QString::number(tier_buffer.getSPDEFTier(), 'f', 1));

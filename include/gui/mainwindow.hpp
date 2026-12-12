@@ -67,6 +67,9 @@ class MainWindow : public QDialog {
         void setRegulation(int index);
 
     private:
+        struct HPGoalCheckbox { HPGoal goal; const char* object_name; const char* label; const char* tooltip; };
+        static const std::vector<HPGoalCheckbox>& hpGoalCheckboxes();
+        unsigned int getHPGoals() const; //HPGoal bitmask of the checked "Optimize HP for:" boxes
         DefenseMoveWindow* defense_move_window;
         AttackMoveWindow* attack_move_window;
         ResultWindow* result_window;
